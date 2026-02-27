@@ -1,0 +1,107 @@
+1. Метод get_coins2 возвращает неверное значение в режиме OPERATION
+   1) Код до исправления:
+      def get_coins2(self):
+          if self._mode == VendingMachine.Mode.OPERATION:
+              return self._coins1
+          return self._coins2
+   2) Данные: Вызов метода в режиме OPERATION (по умолчанию).
+   3) Ожидаемое: 0. Полученное: значение self._coins1 (изначально 0, но может быть изменено). Даже если 0, логика неверна, так как возвращается поле другого типа монет.
+   4) Код после исправления:
+      def get_coins2(self):
+          if self._mode == VendingMachine.Mode.OPERATION:
+              return 0
+          return self._coins2
+
+2. Метод fill_coins содержит ошибку в проверке параметров
+   1) Код до исправления:
+      if c1 <= 0 or c2 > self._maxc1:
+          return VendingMachine.Response.INVALID_PARAM
+      if c1 <= 0 or c2 > self._maxc2:
+          return VendingMachine.Response.INVALID_PARAM
+   2) Данные: c1 = 10, c2 = 10 (корректные данные).
+   3) Ожидаемое: OK. Полученное: INVALID_PARAM (если c1 > 0, но проверка c2 > self._maxc1 может сработать некорректно, если перепутаны переменные).
+      В строке 70 проверяется `c2 > self._maxc1`. Должно быть `c1 > self._maxc1`.
+      В строке 72 проверяется `c1 <= 0`. Это дублирование. И `c2 > self._maxc2`.
+      Также требование: "попытке указать c1 <=0 или больше максимума монет 1 или при попытке задать c2 <=0 или больше максимума монет 2 вида возвращает INVALID_PARAM".
+      В строке 70: `c1 <= 0 or c2 > self._maxc1`. Здесь смешаны c1 и c2. Должно быть `c1 <= 0 or c1 > self._maxc1`.
+   4) Код после исправления:
+      if c1 <= 0 or c1 > self._maxc1:
+          return VendingMachine.Response.INVALID_PARAM
+      if c2 <= 0 or c2 > self._maxc2:
+          return VendingMachine.Response.INVALID_PARAM
+
+3. Метод enter_admin_mode возвращает неверный код ошибки при наличии баланса
+   1) Код до исправления:
+      if self._balance != 0:
+          return VendingMachine.Response.UNSUITABLE_CHANGE
+   2) Данные: Баланс > 0, попытка входа в админку.
+   3) Ожидаемое: CANNOT_PERFORM (согласно требованиям: "при наличии внесенных покупателем средств ... возвращается CANNOT_PERFORM").
+      Полученное: UNSUITABLE_CHANGE.
+   4) Код после исправления:
+      if self._balance != 0:
+          return VendingMachine.Response.CANNOT_PERFORM
+
+4. Метод set_prices использует несуществующую переменную
+   1) Код до исправления:
+      if _price <= 0:
+          return VendingMachine.Response.INVALID_PARAM
+   2) Данные: Вызов set_prices(10) в режиме администрирования.
+   3) Ожидаемое: OK. Полученное: NameError: name '_price' is not defined. Должно быть `p <= 0`.
+   4) Код после исправления:
+      if p <= 0:
+          return VendingMachine.Response.INVALID_PARAM
+
+5. Метод put_coin1 неправильно обновляет баланс и количество монет
+   1) Код до исправления:
+      self._balance += self._coinval2
+      self._coins2 += 1
+   2) Данные: Внесение монеты типа 1.
+   3) Ожидаемое: Увеличение _coins1 и баланса на _coinval1.
+      Полученное: Увеличение _coins2 и баланса на _coinval2.
+   4) Код после исправления:
+      self._balance += self._coinval1
+      self._coins1 += 1
+
+6. Метод put_coin2 неправильно обновляет баланс и количество монет
+   1) Код до исправления:
+      self._balance += self._coinval1
+      self._coins1 += 1
+   2) Данные: Внесение монеты типа 2.
+   3) Ожидаемое: Увеличение _coins2 и баланса на _coinval2.
+      Полученное: Увеличение _coins1 и баланса на _coinval1.
+   4) Код после исправления:
+      self._balance += self._coinval2
+      self._coins2 += 1
+
+7. Метод put_coin1 проверяет переполнение не того отсека монет
+   1) Код до исправления:
+      if self._coins2 == self._maxc2:
+          return VendingMachine.Response.CANNOT_PERFORM
+   2) Данные: _coins1 полон, _coins2 пуст. Вызов put_coin1().
+   3) Ожидаемое: CANNOT_PERFORM. Полученное: OK (так как проверяется _coins2).
+   4) Код после исправления:
+      if self._coins1 == self._maxc1:
+          return VendingMachine.Response.CANNOT_PERFORM
+
+8. Метод put_coin2 проверяет переполнение не того отсека монет
+   1) Код до исправления:
+      if self._coins1 == self._maxc1:
+          return VendingMachine.Response.CANNOT_PERFORM
+   2) Данные: _coins2 полон, _coins1 пуст. Вызов put_coin2().
+   3) Ожидаемое: CANNOT_PERFORM. Полученное: OK (так как проверяется _coins1).
+   4) Код после исправления:
+      if self._coins2 == self._maxc2:
+          return VendingMachine.Response.CANNOT_PERFORM
+9. Метод fill_products не проверяет режим работы
+   1) Код до исправления:
+      def fill_products(self):
+          self._num = self._max
+          return VendingMachine.Response.OK
+   2) Данные: Вызов fill_products() в режиме OPERATION.
+   3) Ожидаемое: ILLEGAL_OPERATION. Полученное: OK.
+   4) Код после исправления:
+      def fill_products(self):
+          if self._mode == VendingMachine.Mode.OPERATION:
+              return VendingMachine.Response.ILLEGAL_OPERATION
+          self._num = self._max
+          return VendingMachine.Response.OK
